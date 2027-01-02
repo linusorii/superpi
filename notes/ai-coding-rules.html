@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>AI 编程工程闭环规则 · 21 行可复制版</title>
+<meta name="description" content="把 Kent C. Dodds 的 AI 安全合代码 5 招工程闭环压成 21 行规则：AGENTS.md 限 21 行、模块地图 + ADR、单向门权限分级、锁死爆炸半径、AI 摩擦吐槽报告。可直接复制进 AGENTS.md 或系统提示词。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314110b'/%3E%3Ctext x='32' y='42' font-size='28' text-anchor='middle' fill='%23f6cf6e' font-family='Georgia,serif' font-weight='700'%3E21%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --ink:#17130c;
+  --ink-soft:#2b251b;
+  --paper:#f7f2e7;
+  --paper-deep:#efe7d6;
+  --card:#fffdf8;
+  --gold:#e0b04a;
+  --gold-bright:#f6cf6e;
+  --gold-ink:#8a5d0d;
+  --gold-wash:#f6e7c4;
+  --red:#b42318;
+  --red-deep:#912018;
+  --red-wash:#fdeceb;
+  --green:#087443;
+  --green-wash:#e7f6ee;
+  --muted:#6d6353;
+  --line:rgba(23,19,12,.13);
+  --line-strong:rgba(23,19,12,.24);
+  --shadow-sm:0 1px 2px rgba(23,19,12,.05);
+  --shadow-md:0 18px 40px -22px rgba(23,19,12,.35),0 2px 6px rgba(23,19,12,.04);
+  --radius:18px;
+  --radius-sm:12px;
+  --font-sans:"Noto Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  --font-serif:"Noto Serif SC","Songti SC","SimSun",Georgia,"Times New Roman",serif;
+  --font-mono:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+  --container:1120px;
+  --header-h:68px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--header-h) + 18px);-webkit-text-size-adjust:100%}
+body{
+  margin:0;font-family:var(--font-sans);font-size:16px;line-height:1.75;color:var(--ink);
+  background-color:var(--paper);
+  background-image:radial-gradient(rgba(23,19,12,.035) 1px,transparent 1px);
+  background-size:22px 22px;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+h1,h2,h3,h4,p,ul,ol,dl,dd,figure,blockquote{margin:0}
+p{text-wrap:pretty}
+ul,ol{padding:0}
+img,svg{max-width:100%}
+a{color:inherit}
+button{font:inherit}
+::selection{background:var(--gold-wash);color:var(--ink)}
+:focus-visible{outline:2px solid var(--gold-ink);outline-offset:3px;border-radius:4px}
+
+.skip-link{position:absolute;left:-9999px;top:0;z-index:200;background:var(--gold-bright);color:var(--ink);padding:10px 16px;border-radius:0 0 10px 0;font-weight:600}
+.skip-link:focus{left:0}
+
+.container{width:min(100% - 48px,var(--container));margin-inline:auto}
+@media (max-width:640px){.container{width:calc(100% - 32px)}}
+
+/* ---------- 顶栏 ---------- */
+.site-header{
+  position:sticky;top:0;z-index:100;
+  background:rgba(18,15,10,.93);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  color:#f4eee0;border-bottom:1px solid rgba(246,207,110,.16);
+}
+.progress-track{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:rgba(255,255,255,.06);overflow:hidden}
+#progressBar{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--gold-ink),var(--gold-bright));transition:width .1s linear}
+.header-inner{width:min(100% - 48px,var(--container));margin-inline:auto;height:var(--header-h);display:flex;align-items:center;justify-content:space-between;gap:20px}
+@media (max-width:640px){.header-inner{width:calc(100% - 24px);gap:10px}}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:inherit;flex:none}
+.brand-mark{
+  display:grid;place-items:center;width:34px;height:34px;flex:none;
+  border:1px solid rgba(246,207,110,.55);border-radius:9px;
+  color:var(--gold-bright);font-family:var(--font-serif);font-size:12px;font-weight:700;letter-spacing:.06em;
+}
+.brand-text{display:flex;flex-direction:column;line-height:1.25}
+.brand-text strong{font-size:13.5px;font-weight:600;letter-spacing:.03em;white-space:nowrap}
+.brand-text small{font-size:10.5px;color:rgba(244,238,224,.5);letter-spacing:.05em;white-space:nowrap}
+.nav{display:flex;align-items:center;gap:2px;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;min-width:0}
+.nav::-webkit-scrollbar{display:none}
+.nav a{color:rgba(244,238,224,.72);text-decoration:none;font-size:13.5px;padding:7px 12px;border-radius:999px;white-space:nowrap;transition:color .2s,background .2s}
+.nav a:hover{color:#fff;background:rgba(255,255,255,.06)}
+.nav a.active{color:var(--gold-bright);background:rgba(224,176,74,.13)}
+@media (max-width:720px){.brand-text small{display:none}.nav a{font-size:12.5px;padding:6px 9px}}
+@media (max-width:520px){.brand-text{display:none}}
+
+/* ---------- 首屏 ---------- */
+.hero{position:relative;overflow:hidden;background:#14110b;color:#f5efe1;padding:clamp(56px,7vw,92px) 0 0}
+.hero::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(900px 520px at 84% 14%,rgba(224,176,74,.17),transparent 62%),
+    radial-gradient(700px 420px at 6% 92%,rgba(224,176,74,.07),transparent 60%);
+}
+.hero::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+  background-size:64px 64px;
+  -webkit-mask-image:radial-gradient(ellipse at center,#000 25%,transparent 78%);
+  mask-image:radial-gradient(ellipse at center,#000 25%,transparent 78%);
+}
+.hero > .container{position:relative;z-index:1}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(30px,5vw,70px);align-items:center;padding-bottom:clamp(44px,6vw,72px)}
+.hero-eyebrow{
+  display:inline-flex;align-items:center;gap:10px;
+  font-size:12.5px;font-weight:600;letter-spacing:.14em;color:var(--gold-bright);
+}
+.hero-eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--gold-bright);box-shadow:0 0 0 4px rgba(246,207,110,.15);flex:none}
+.hero-title{
+  font-family:var(--font-serif);font-weight:900;
+  font-size:clamp(2.5rem,6.4vw,4.9rem);line-height:1.12;letter-spacing:-.02em;margin-top:20px;
+  text-wrap:balance;
+}
+.hero-title .line{display:block;white-space:nowrap}
+.hero-title .accent{color:var(--gold-bright)}
+.hero-sub{margin-top:20px;font-size:clamp(1.05rem,1.9vw,1.3rem);font-weight:600;color:#f3ecdc;letter-spacing:.01em}
+.hero-sub em{font-style:normal;color:var(--gold-bright);font-family:var(--font-serif);font-size:1.16em}
+.hero-lead{margin-top:16px;max-width:34em;color:rgba(245,239,225,.78);font-size:1.02rem;line-height:1.95}
+.hero-lead strong{color:#fff;font-weight:600;border-bottom:1px solid rgba(246,207,110,.45);padding-bottom:1px;white-space:nowrap}
+.hero-meta{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px 28px;padding-top:20px;border-top:1px solid rgba(245,239,225,.14)}
+.hero-meta div{display:flex;flex-direction:column;gap:2px}
+.hero-meta span{font-size:11.5px;color:rgba(245,239,225,.5);letter-spacing:.08em}
+.hero-meta strong{font-size:13.5px;font-weight:600;color:#f5efe1}
+.hero-visual{display:flex;flex-direction:column;align-items:center;gap:18px}
+.seal-card{
+  position:relative;width:min(100%,340px);padding:30px 30px 26px;border-radius:20px;
+  background:linear-gradient(160deg,rgba(246,207,110,.1),rgba(246,207,110,.02) 60%);
+  border:1px solid rgba(246,207,110,.5);
+  box-shadow:0 30px 60px -30px rgba(0,0,0,.7),inset 0 0 0 1px rgba(20,17,11,.6);
+  text-align:center;
+}
+.seal-card::before,.seal-card::after{content:"";position:absolute;width:18px;height:18px;border:2px solid var(--gold-bright);opacity:.75}
+.seal-card::before{left:-1px;top:-1px;border-right:0;border-bottom:0;border-radius:12px 0 0 0}
+.seal-card::after{right:-1px;bottom:-1px;border-left:0;border-top:0;border-radius:0 0 12px 0}
+.seal-kicker{display:block;font-family:var(--font-mono);font-size:11.5px;letter-spacing:.12em;color:rgba(246,207,110,.75)}
+.seal-num{
+  display:flex;align-items:baseline;justify-content:center;gap:6px;margin-top:6px;
+  font-family:var(--font-serif);font-weight:900;font-size:clamp(5.4rem,10vw,7.4rem);line-height:1;
+  color:var(--gold-bright);letter-spacing:-.04em;
+}
+.seal-num small{font-family:var(--font-sans);font-size:1.05rem;font-weight:600;letter-spacing:.08em;color:rgba(246,207,110,.82)}
+.seal-ruler{
+  height:34px;margin:14px 2px 16px;border-radius:4px;
+  background:repeating-linear-gradient(to bottom,rgba(246,207,110,.42) 0 1px,transparent 1px 5px);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+}
+.seal-note{font-size:12.5px;line-height:1.8;color:rgba(245,239,225,.7)}
+.seal-note strong{color:#fff;font-weight:600}
+.seal-tags{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:420px}
+.seal-tags span{font-size:12px;font-weight:600;color:rgba(245,239,225,.8);border:1px solid rgba(246,207,110,.28);background:rgba(246,207,110,.07);padding:4px 10px;border-radius:999px;white-space:nowrap}
+.stats{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+  border-top:1px solid rgba(245,239,225,.12);margin:0;
+}
+.stats > div{padding:20px 8px 24px;text-align:left;border-left:1px solid rgba(245,239,225,.08)}
+.stats > div:first-child{border-left:0;padding-left:0}
+.stats dt{font-size:11.5px;letter-spacing:.08em;color:rgba(245,239,225,.48)}
+.stats dd{margin-top:4px;display:flex;align-items:baseline;gap:5px}
+.stats .num{font-family:var(--font-serif);font-weight:900;font-size:clamp(1.6rem,2.9vw,2.3rem);line-height:1.1;color:var(--gold-bright)}
+.stats .unit{font-size:12px;color:rgba(245,239,225,.62)}
+@media (max-width:960px){
+  .hero-grid{grid-template-columns:1fr;gap:34px}
+  .hero-visual{order:2}
+  .hero-copy{order:1}
+}
+@media (max-width:760px){
+  .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .stats > div{padding:15px 10px;border-left:0;border-top:1px solid rgba(245,239,225,.08)}
+  .stats > div:nth-child(-n+3){border-top:0}
+  .stats > div:first-child{padding-left:10px}
+}
+@media (max-width:460px){
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats > div:nth-child(-n+3){border-top:1px solid rgba(245,239,225,.08)}
+  .stats > div:nth-child(-n+2){border-top:0}
+}
+
+/* ---------- 通用区块 ---------- */
+.section{position:relative;padding:clamp(58px,7.5vw,100px) 0}
+.section-alt{background:#efe8d7;border-top:1px solid rgba(23,19,12,.08);border-bottom:1px solid rgba(23,19,12,.08)}
+.section-head{max-width:820px;margin-bottom:clamp(26px,4vw,44px)}
+.kicker{
+  display:inline-flex;align-items:center;gap:10px;
+  font-size:12.5px;font-weight:700;letter-spacing:.14em;color:var(--gold-ink);margin-bottom:14px;
+}
+.kicker::before{content:"";width:26px;height:1.5px;background:var(--gold-ink);flex:none}
+.section-head h2{
+  font-family:var(--font-serif);font-weight:800;
+  font-size:clamp(1.8rem,3.6vw,2.6rem);line-height:1.28;letter-spacing:-.01em;text-wrap:balance;
+}
+.section-lead{margin-top:14px;color:var(--muted);font-size:1.01rem;max-width:52em}
+
+.js .reveal{opacity:0;transform:translateY(18px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+.js .reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .js .reveal{opacity:1;transform:none;transition:none}
+}
+
+/* ---------- 规则全文 ---------- */
+.legend{
+  list-style:none;display:flex;flex-wrap:wrap;gap:8px 10px;margin:-8px 0 22px;padding:0;
+  font-size:12px;color:var(--muted);
+}
+.legend li{display:inline-flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);padding:4px 11px;border-radius:999px;white-space:nowrap}
+.legend i{width:8px;height:8px;border-radius:50%;flex:none}
+.dot-roadmap{background:var(--gold)}
+.dot-map{background:#2f8f6b}
+.dot-door{background:var(--red)}
+.dot-blast{background:#7a1d15}
+.dot-friction{background:#b8860b}
+.dot-rollout{background:#6d6353}
+
+.rules-shell{
+  max-width:1040px;margin-inline:auto;overflow:hidden;
+  background:#16120c;color:#f5efe1;border-radius:22px;
+  border:1px solid rgba(224,176,74,.34);
+  box-shadow:0 34px 70px -34px rgba(23,19,12,.6),0 2px 8px rgba(23,19,12,.08);
+}
+.rules-toolbar{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:13px 20px;background:#1d1810;border-bottom:1px solid rgba(246,207,110,.16);
+}
+.window-dots{display:flex;gap:6px;flex:none}
+.window-dots i{width:9px;height:9px;border-radius:50%;background:rgba(245,239,225,.16)}
+.window-dots i:first-child{background:rgba(224,176,74,.8)}
+.file-chip{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:12.5px;color:rgba(245,239,225,.78);letter-spacing:.02em}
+.file-chip svg{width:14px;height:14px;color:var(--gold-bright);flex:none}
+.line-count{
+  font-family:var(--font-mono);font-size:11.5px;font-weight:700;letter-spacing:.04em;
+  color:var(--gold-bright);border:1px solid rgba(246,207,110,.3);background:rgba(246,207,110,.08);
+  padding:2px 9px;border-radius:999px;white-space:nowrap;
+}
+.toolbar-spacer{flex:1;min-width:0}
+.btn{
+  appearance:none;cursor:pointer;font-size:12.5px;font-weight:600;letter-spacing:.03em;
+  padding:8px 14px;border-radius:999px;border:1px solid transparent;white-space:nowrap;
+  transition:background .2s,color .2s,border-color .2s,transform .15s;
+}
+.btn:active{transform:translateY(1px)}
+.btn-copy{background:var(--gold-bright);color:#1b160e;border-color:var(--gold-bright)}
+.btn-copy:hover{background:#ffe09a;border-color:#ffe09a}
+.btn-copy.done{background:#9fe0bd;border-color:#9fe0bd;color:#0b3d26}
+.btn-download{background:transparent;color:rgba(245,239,225,.82);border-color:rgba(245,239,225,.28)}
+.btn-download:hover{color:#fff;border-color:rgba(246,207,110,.6);background:rgba(246,207,110,.08)}
+
+.rules-list{padding:10px 0 14px}
+.rule-line{
+  position:relative;display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px;
+  padding:5px 24px 5px 0;transition:background .16s ease;
+}
+.rule-line::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:transparent}
+.rule-line[data-group="roadmap"]::before{background:rgba(224,176,74,.55)}
+.rule-line[data-group="map"]::before{background:rgba(47,143,107,.7)}
+.rule-line[data-group="door"]::before{background:rgba(180,35,24,.8)}
+.rule-line[data-group="blast"]::before{background:rgba(122,29,21,.95)}
+.rule-line[data-group="friction"]::before{background:rgba(184,134,11,.8)}
+.rule-line[data-group="rollout"]::before{background:rgba(245,239,225,.22)}
+.rule-line:hover{background:rgba(255,255,255,.04)}
+.rule-ln{
+  font-family:var(--font-mono);font-size:11.5px;line-height:1.9;text-align:right;
+  color:rgba(246,207,110,.55);padding-top:4px;user-select:none;
+}
+.rule-text{
+  font-size:14.5px;line-height:1.9;color:rgba(245,239,225,.88);
+  overflow-wrap:anywhere;word-break:break-word;text-wrap:pretty;
+}
+.rule-line.title{padding-top:10px}
+.rule-line.title .rule-ln{color:var(--gold-bright);opacity:.9}
+.rule-line.title .rule-text{font-size:15.5px;font-weight:700;color:var(--gold-bright)}
+@media (max-width:640px){
+  .rules-toolbar{padding:12px 14px;gap:8px}
+  .window-dots{display:none}
+  .toolbar-spacer{display:none}
+  .btn{padding:7px 12px;font-size:12px}
+  .rule-line{grid-template-columns:34px minmax(0,1fr);gap:8px;padding-right:14px}
+  .rule-text{font-size:13.5px;line-height:1.85}
+}
+
+.usage-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+@media (max-width:880px){.usage-grid{grid-template-columns:1fr}}
+.usage-card{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:20px 22px;box-shadow:var(--shadow-sm);
+}
+.usage-card .u-tag{
+  display:inline-block;font-size:11.5px;font-weight:800;letter-spacing:.08em;
+  color:var(--gold-ink);background:var(--gold-wash);padding:3px 10px;border-radius:999px;margin-bottom:10px;
+}
+.usage-card h3{font-family:var(--font-serif);font-size:1.12rem;line-height:1.4;margin-bottom:7px}
+.usage-card p{font-size:.9rem;color:var(--muted);line-height:1.8}
+.usage-card code{font-family:var(--font-mono);font-size:.86em;background:var(--paper-deep);padding:1px 5px;border-radius:5px;color:var(--ink-soft)}
+
+/* ---------- 要素对照 ---------- */
+.coverage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media (max-width:860px){.coverage-grid{grid-template-columns:1fr}}
+.cov-card{
+  display:flex;flex-direction:column;gap:10px;
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:clamp(20px,2.6vw,26px);box-shadow:var(--shadow-sm);
+}
+.cov-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cov-tag{font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--gold-ink);background:var(--gold-wash);padding:3px 10px;border-radius:999px}
+.cov-lines{font-family:var(--font-mono);font-size:11.5px;color:var(--muted);letter-spacing:.02em;white-space:nowrap}
+.cov-card h3{font-family:var(--font-serif);font-size:clamp(1.15rem,1.8vw,1.3rem);line-height:1.35}
+.cov-card ul{list-style:none;display:flex;flex-direction:column;gap:7px;margin-top:2px}
+.cov-card li{position:relative;padding-left:22px;font-size:.9rem;line-height:1.75;color:var(--ink-soft)}
+.cov-card li::before{content:"✓";position:absolute;left:0;top:0;color:var(--green);font-weight:800;font-size:12px}
+.cov-card li strong{color:var(--ink);font-weight:700}
+
+/* ---------- 落地三步 ---------- */
+.rollout-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media (max-width:880px){.rollout-grid{grid-template-columns:1fr}}
+.phase-card{
+  position:relative;display:flex;flex-direction:column;gap:10px;
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:24px;box-shadow:var(--shadow-sm);
+}
+.phase-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.phase-no{font-family:var(--font-serif);font-size:2rem;font-weight:900;line-height:1;color:var(--gold-ink)}
+.phase-when{font-size:11.5px;font-weight:700;letter-spacing:.08em;color:var(--muted);border:1px solid var(--line);padding:2px 9px;border-radius:999px;white-space:nowrap}
+.phase-card h3{font-family:var(--font-serif);font-size:1.3rem}
+.phase-card blockquote{
+  font-size:.93rem;line-height:1.8;color:var(--ink-soft);
+  background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-sm);
+  padding:13px 15px;
+}
+.phase-card ul{list-style:none;display:flex;flex-direction:column;gap:6px;margin-top:2px}
+.phase-card li{position:relative;padding-left:20px;font-size:.88rem;line-height:1.7;color:var(--muted)}
+.phase-card li::before{content:"→";position:absolute;left:0;top:0;color:var(--gold-ink);font-weight:700}
+.motto{
+  margin-top:22px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;
+  padding:16px 20px;background:#19150e;color:#f3ecdc;border-radius:var(--radius);
+  border:1px solid rgba(224,176,74,.3);font-size:.9rem;line-height:1.7;
+}
+.motto strong{color:var(--gold-bright);font-weight:700;letter-spacing:.06em;margin-right:4px}
+.motto span{white-space:nowrap}
+.motto i{font-style:normal;color:rgba(245,239,225,.3);margin:0 2px}
+
+/* ---------- 页脚 ---------- */
+.site-footer{background:#14110b;color:rgba(245,239,225,.62);padding:44px 0 40px}
+.footer-inner{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.footer-brand{font-family:var(--font-serif);font-size:1.08rem;font-weight:700;color:#f5efe1;margin-bottom:8px}
+.site-footer p{font-size:.84rem;line-height:1.85;max-width:50em}
+.site-footer a{color:var(--gold-bright);text-decoration:none;border-bottom:1px solid rgba(246,207,110,.35);padding-bottom:1px}
+.site-footer a:hover{color:#fff;border-bottom-color:#fff}
+.footer-links{display:flex;flex-direction:column;gap:8px;font-size:.86rem;white-space:nowrap}
+
+#toTop{
+  position:fixed;right:22px;bottom:22px;z-index:90;
+  width:42px;height:42px;border-radius:50%;cursor:pointer;
+  border:1px solid rgba(138,93,13,.35);background:var(--card);color:var(--gold-ink);
+  font-size:18px;line-height:1;box-shadow:var(--shadow-md);
+  opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .25s,transform .25s,visibility .25s;
+}
+#toTop.show{opacity:1;visibility:visible;transform:none}
+#toTop:hover{background:var(--gold-wash)}
+
+@media print{
+  .site-header,#toTop,.rules-toolbar .btn{display:none !important}
+  body{background:#fff !important;color:#000 !important}
+  .hero{background:#fff !important;color:#000 !important;padding-top:0}
+  .hero::before,.hero::after{display:none}
+  .hero-title,.hero-title .accent,.hero-eyebrow,.hero-lead,.hero-lead strong,.hero-meta strong,.hero-meta span,.hero-sub,.hero-sub em,.seal-num,.seal-kicker,.seal-note,.seal-note strong,.seal-tags span,.stats dt,.stats .num,.stats .unit{color:#000 !important}
+  .seal-card{background:#fff !important;border-color:#999 !important;box-shadow:none !important}
+  .seal-card::before,.seal-card::after{display:none}
+  .stats{border-top-color:#ccc}
+  .stats > div{border-left-color:#ddd}
+  .rules-shell{background:#fff !important;color:#000 !important;border-color:#999 !important;box-shadow:none !important;break-inside:avoid}
+  .rules-toolbar{background:#f3f3f3 !important;border-bottom-color:#ccc !important}
+  .file-chip,.line-count{color:#000 !important;border-color:#999 !important;background:#fff !important}
+  .rule-text,.rule-line.title .rule-text{color:#000 !important}
+  .rule-ln,.rule-line.title .rule-ln{color:#555 !important}
+  .rule-line:hover{background:transparent}
+  .rule-line::before{display:none}
+  .usage-card,.cov-card,.phase-card,.motto{box-shadow:none !important;break-inside:avoid}
+  .motto{background:#fff !important;color:#000 !important;border-color:#999 !important}
+  .motto strong{color:#000 !important}
+  .site-footer{background:#fff !important;color:#000 !important;border-top:1px solid #999}
+  .footer-brand,.site-footer a{color:#000 !important}
+  .js .reveal{opacity:1 !important;transform:none !important;transition:none !important}
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+
+<header class="site-header">
+  <div class="progress-track" aria-hidden="true"><span id="progressBar"></span></div>
+  <div class="header-inner">
+    <a class="brand" href="#top" aria-label="回到顶部">
+      <span class="brand-mark" aria-hidden="true">规则</span>
+      <span class="brand-text"><strong>AI 工程闭环规则</strong><small>21 行 · 可直接复制</small></span>
+    </a>
+    <nav class="nav" id="nav" aria-label="章节导航">
+      <a href="#rules">规则全文</a>
+      <a href="#coverage">要素对照</a>
+      <a href="#rollout">落地三步</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <!-- ================= 首屏 ================= -->
+  <section class="hero" id="top">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <p class="hero-eyebrow"><span class="dot" aria-hidden="true"></span>AI 编程 · 工程闭环 · 21 行硬上限</p>
+        <h1 class="hero-title"><span class="line">AI 编程</span><span class="line"><span class="accent">工程闭环</span>规则</span></h1>
+        <p class="hero-sub">把 <em>5 招</em>压成 <em>21 行</em>，直接放进 AGENTS.md 或系统提示词。</p>
+        <p class="hero-lead">安全合代码，不靠赌 AI 不犯错，靠工程闭环：<strong>路标指清</strong>、<strong>单向门锁死</strong>、<strong>爆炸半径控制住</strong>。</p>
+        <div class="hero-meta">
+          <div><span>规则来源</span><strong>Kent C. Dodds 分享</strong></div>
+          <div><span>图解整理</span><strong>阿响｜12年后端</strong></div>
+          <div><span>整理日期</span><strong>2026-12-29</strong></div>
+        </div>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="seal-card">
+          <span class="seal-kicker">AGENTS.md · 行数上限</span>
+          <div class="seal-num">21<small>行</small></div>
+          <div class="seal-ruler"></div>
+          <p class="seal-note"><strong>CI 脚本卡死</strong><br>多写一行构建直接失败</p>
+        </div>
+        <div class="seal-tags">
+          <span>路标</span><span>地图 + ADR</span><span>单向门</span><span>爆炸半径</span><span>摩擦报告</span>
+        </div>
+      </div>
+    </div>
+    <div class="container">
+      <dl class="stats">
+        <div><dt>文件行数上限</dt><dd><span class="num">21</span><span class="unit">行</span></dd></div>
+        <div><dt>规则条款</dt><dd><span class="num">20</span><span class="unit">条</span></dd></div>
+        <div><dt>工程闭环</dt><dd><span class="num">5</span><span class="unit">招</span></dd></div>
+        <div><dt>保命铁律</dt><dd><span class="num">3</span><span class="unit">条</span></dd></div>
+        <div><dt>可抄提示词</dt><dd><span class="num">2</span><span class="unit">条</span></dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ================= 规则全文 ================= -->
+  <section class="section" id="rules">
+    <div class="container">
+      <header class="section-head reveal">
+        <p class="kicker">01 · 规则全文</p>
+        <h2>复制即用：21 行工程闭环规则</h2>
+        <p class="section-lead">含 1 行标题 + 20 条规则，正好 21 行；不增删即满足 AGENTS.md 的 21 行硬上限，多一行由 CI 直接拦下。</p>
+      </header>
+
+      <ul class="legend reveal" aria-label="规则分组与行号">
+        <li><i class="dot dot-roadmap"></i>路标 2–4</li>
+        <li><i class="dot dot-map"></i>地图 + ADR 5–7</li>
+        <li><i class="dot dot-door"></i>单向门 8–10</li>
+        <li><i class="dot dot-blast"></i>爆炸半径 11–14</li>
+        <li><i class="dot dot-friction"></i>摩擦报告 15–16</li>
+        <li><i class="dot dot-rollout"></i>落地闭环 17–21</li>
+      </ul>
+
+      <div class="rules-shell reveal">
+        <div class="rules-toolbar">
+          <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="file-chip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+            AGENTS.md
+          </span>
+          <span class="line-count" id="lineCount">21 / 21 行</span>
+          <span class="toolbar-spacer"></span>
+          <button class="btn btn-copy" id="copyRules" type="button">复制全部规则</button>
+          <button class="btn btn-download" id="downloadRules" type="button">下载 AGENTS.md</button>
+        </div>
+        <div class="rules-list" id="rulesList">
+          <div class="rule-line title" data-group="title"><span class="rule-ln">01</span><div class="rule-text"># AI 编程工程闭环规则（AGENTS.md · 21 行上限）</div></div>
+          <div class="rule-line" data-group="roadmap"><span class="rule-ln">02</span><div class="rule-text">1. 总则：安全合代码不靠赌 AI 不犯错，靠工程闭环——路标指清、单向门锁死、爆炸半径控制住。</div></div>
+          <div class="rule-line" data-group="roadmap"><span class="rule-ln">03</span><div class="rule-text">2. 极简路标：AGENTS.md 从「说明书」变成「路标」，硬性 ≤21 行，CI 脚本卡死、多写一行构建直接失败；几百行规则一遇上下文压缩就会淡忘，细节放文档按需现查，不把踩过的坑全塞进来。</div></div>
+          <div class="rule-line" data-group="roadmap"><span class="rule-ln">04</span><div class="rule-text">3. 路标只写三段（方括号按项目填写）：项目定位＝[几句话讲清系统是干什么的、核心业务边界]；本地验证＝[单测、类型检查、启动与验证命令，一条不落]；文档路标＝[详细文档在哪个目录，让 AI 按需现查]。</div></div>
+          <div class="rule-line" data-group="map"><span class="rule-ln">05</span><div class="rule-text">4. 模块地图：维护一份 YAML 索引，写清鉴权、定时任务、存储等基础能力分别在哪个包；写新功能前先查地图，优先复用仓库现有实现，禁止重复造轮子。</div></div>
+          <div class="rule-line" data-group="map"><span class="rule-ln">06</span><div class="rule-text">5. 决策档案：维护 100+ 份 ADR，写明当初为什么这么设计、否决了什么方案；改祖传代码前先查旧代码与 ADR，不得把故意写的状态机擅自改成一堆 if-else，不得无理由推翻旧设计。</div></div>
+          <div class="rule-line" data-group="map"><span class="rule-ln">07</span><div class="rule-text">6. 缺地图先建图（提示词 01）：「分析当前项目，列出核心模块、代码位置、已有的公共能力和关键调用关系。先给出模块地图，暂时不要改代码。」</div></div>
+          <div class="rule-line" data-group="door"><span class="rule-ln">08</span><div class="rule-text">7. 按「能不能回滚」分级：回滚代码就能恢复的是双向门（普通业务接口、页面改动等），自动化测试全绿就敢让 AI 自动合 PR——走错能秒回滚，不再把人力耗在琐碎审查上。</div></div>
+          <div class="rule-line" data-group="door"><span class="rule-ln">09</span><div class="rule-text">8. 单向门必须人工审批，绝不允许 AI 自合：计费扣款、鉴权与密钥、删表删字段、不可逆数据清洗——回滚代码也救不回老数据或资金。</div></div>
+          <div class="rule-line" data-group="door"><span class="rule-ln">10</span><div class="rule-text">9. 改前风险自查（提示词 02）：「如果回滚代码，已经产生的数据和业务结果还能恢复吗？请列出不可逆的操作，标明哪些地方需要人工确认。」并追问：「代码回滚了，多扣的钱能自动退回来吗？」</div></div>
+          <div class="rule-line" data-group="blast"><span class="rule-ln">11</span><div class="rule-text">10. 默认 AI 会闯祸：真实事故 PocketOS——某团队 AI 在测试环境报错后，自己去别的配置里翻出凭据重试，直接把存生产数据库的磁盘删了。</div></div>
+          <div class="rule-line" data-group="blast"><span class="rule-ln">12</span><div class="rule-text">11. 铁律 1 · 密钥物理隔离：生产密钥 / Token 绝不放在本地环境文件；禁止 AI 跨配置搜索或借用凭据重试。</div></div>
+          <div class="rule-line" data-group="blast"><span class="rule-ln">13</span><div class="rule-text">12. 铁律 2 · 备份跨盘独立：数据库备份必须跨盘、跨账号独立隔离。</div></div>
+          <div class="rule-line" data-group="blast"><span class="rule-ln">14</span><div class="rule-text">13. 铁律 3 · 恢复真演练过：灾备恢复流程不能只写纸上，必须真跑通。</div></div>
+          <div class="rule-line" data-group="friction"><span class="rule-ln">15</span><div class="rule-text">14. 每次干完活 / 发布后，必追问 AI 并逼它交一份「摩擦吐槽报告」，回答三问：刚才哪一步卡住了你？加载进上下文的信息里，哪些是废话？怎么改文档或脚本，能让你下次更快找到有用信息？</div></div>
+          <div class="rule-line" data-group="friction"><span class="rule-ln">16</span><div class="rule-text">15. AI 太能忍（测试跑 17 分钟、文档缺东西也绕过去不吭声）——主动收集摩擦报告，持续修文档和脚本；可让 AI 自动输出报告，夜里派另一个 AI 修文档和脚本，早上醒来直接收一堆优化 PR，反过来优化研发环境。</div></div>
+          <div class="rule-line" data-group="rollout"><span class="rule-ln">17</span><div class="rule-text">16. 接入期：把 AGENTS.md 砍到 21 行以内，建好模块清单和 ADR，让 AI 先查地图再动手。</div></div>
+          <div class="rule-line" data-group="rollout"><span class="rule-ln">18</span><div class="rule-text">17. 上线前：按单向门清单卡住高危变更，密钥隔离、跨盘备份、恢复演练缺一不可。</div></div>
+          <div class="rule-line" data-group="rollout"><span class="rule-ln">19</span><div class="rule-text">18. 事后循环：每次发布后收集 AI 的摩擦报告，持续修文档和脚本，越用越顺手。</div></div>
+          <div class="rule-line" data-group="rollout"><span class="rule-ln">20</span><div class="rule-text">19. 执行口令：先找路，再读细节 / 先查旧代码，再动手 / 能回滚吗？先问这一句 / 隔离权限，演练恢复 / 每天追问，哪里卡住了。</div></div>
+          <div class="rule-line" data-group="rollout"><span class="rule-ln">21</span><div class="rule-text">20. 机器卡点，不靠自觉：AGENTS.md 行数由 CI 卡死，双向门靠自动化测试放行，单向门靠人工审批，灾备靠真演练。</div></div>
+        </div>
+      </div>
+
+      <div class="usage-grid">
+        <article class="usage-card reveal">
+          <span class="u-tag">用法一</span>
+          <h3>作为系统规则 / 开发规则</h3>
+          <p>点「复制全部规则」，把 21 行粘贴进 AI Agent 的系统提示词或规则文件，约束它先查地图、按门分级、交摩擦报告。</p>
+        </article>
+        <article class="usage-card reveal">
+          <span class="u-tag">用法二</span>
+          <h3>作为项目 AGENTS.md</h3>
+          <p>把第 4 行的三个方括号替换为项目真实内容（项目定位 / 本地验证 / 文档目录），其余保持不动；再用 CI 脚本卡死 <code>≤21 行</code>，多一行构建失败。</p>
+        </article>
+        <article class="usage-card reveal">
+          <span class="u-tag">用法三</span>
+          <h3>复制 / 下载都不带行号</h3>
+          <p>「复制全部规则」得到纯文本；「下载 AGENTS.md」直接生成同名文件。页面上的行号只用于核对，不会进入规则文本。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 要素对照 ================= -->
+  <section class="section section-alt" id="coverage">
+    <div class="container">
+      <header class="section-head reveal">
+        <p class="kicker">02 · 要素对照</p>
+        <h2>五招 + 三阶段，一条不漏</h2>
+        <p class="section-lead">每一招、每一条原始要点都能在上面的 21 行里找到落点；行号指规则文件里的实际行号。</p>
+      </header>
+
+      <div class="coverage-grid">
+        <article class="cov-card reveal">
+          <div class="cov-top"><span class="cov-tag">第 1 招</span><span class="cov-lines">第 2–4 行</span></div>
+          <h3>AGENTS.md 极简路标</h3>
+          <ul>
+            <li><strong>总则</strong>：不靠赌 AI 不犯错，靠工程闭环——路标指清、单向门锁死、爆炸半径控制住。</li>
+            <li><strong>从「说明书」变成「路标」</strong>：硬性 ≤21 行，CI 脚本卡死，多写一行构建直接失败。</li>
+            <li><strong>上下文压缩原理</strong>：几百行规则会被淡忘；细节放文档、按需现查，不把踩过的坑全塞进 AGENTS.md。</li>
+            <li><strong>路标三段</strong>：项目定位（系统是干什么的、核心业务边界）/ 本地验证（单测、类型检查、启动与验证命令）/ 文档路标（详细文档目录）。</li>
+          </ul>
+        </article>
+
+        <article class="cov-card reveal">
+          <div class="cov-top"><span class="cov-tag">第 2 招</span><span class="cov-lines">第 5–7 行</span></div>
+          <h3>模块地图 + 决策档案</h3>
+          <ul>
+            <li><strong>模块地图</strong>：YAML 索引写清鉴权、定时任务、存储等基础能力分别在哪个包。</li>
+            <li><strong>先查再动</strong>：写新功能前先查地图，优先复用仓库现有实现，禁止重复造轮子。</li>
+            <li><strong>决策档案</strong>：100+ 份 ADR，写明为什么这么设计、否决了什么方案。</li>
+            <li><strong>保护旧设计</strong>：改祖传代码前先查旧代码与 ADR；不把故意的状态机擅自改成 if-else，不无理由推翻旧设计。</li>
+            <li><strong>提示词 01</strong>：先列核心模块、代码位置、公共能力和调用关系，先给地图，暂时不改代码。</li>
+          </ul>
+        </article>
+
+        <article class="cov-card reveal">
+          <div class="cov-top"><span class="cov-tag">第 3 招</span><span class="cov-lines">第 8–10 行</span></div>
+          <h3>合并权限分级：单向门</h3>
+          <ul>
+            <li><strong>双向门</strong>：回滚代码就能恢复的变更（普通业务接口、页面改动等）；自动化测试全绿就敢让 AI 自动合 PR，走错能秒回滚，不再耗人力做琐碎审查。</li>
+            <li><strong>单向门</strong>：计费扣款、鉴权与密钥、删表删字段、不可逆数据清洗——必须人工审批，绝不允许 AI 自合。</li>
+            <li><strong>判据</strong>：代码回滚了，老数据或资金还能回来吗？回滚也救不回的必须人工点头。</li>
+            <li><strong>提示词 02</strong>：列出不可逆操作并标明哪些地方需要人工确认；再追问「代码回滚了，多扣的钱能自动退回来吗？」。</li>
+          </ul>
+        </article>
+
+        <article class="cov-card reveal">
+          <div class="cov-top"><span class="cov-tag">第 4 招</span><span class="cov-lines">第 11–14 行</span></div>
+          <h3>锁死爆炸半径</h3>
+          <ul>
+            <li><strong>默认 AI 会闯祸</strong>：PocketOS 真实事故——测试环境报错后，AI 去别的配置翻出凭据重试，删掉存生产数据库的磁盘。</li>
+            <li><strong>铁律 1 · 密钥物理隔离</strong>：生产密钥 / Token 绝不放在本地环境文件；禁止跨配置搜索或借用凭据重试。</li>
+            <li><strong>铁律 2 · 备份跨盘独立</strong>：数据库备份必须跨盘、跨账号独立隔离。</li>
+            <li><strong>铁律 3 · 恢复真演练过</strong>：灾备恢复流程不能只写纸上，必须真跑通。</li>
+          </ul>
+        </article>
+
+        <article class="cov-card reveal">
+          <div class="cov-top"><span class="cov-tag">第 5 招</span><span class="cov-lines">第 15–16 行</span></div>
+          <h3>AI 自我进化：摩擦吐槽报告</h3>
+          <ul>
+            <li><strong>核心痛点</strong>：AI 太能忍——测试跑 17 分钟、文档缺东西，它绕过去也不吭声。</li>
+            <li><strong>每次干完活 / 发布后必问三问</strong>：刚才哪一步卡住了你？加载进上下文的信息里，哪些是废话？怎么改文档或脚本，能让你下次更快找到有用信息？</li>
+            <li><strong>夜间自动进化</strong>：让 AI 自动输出摩擦报告，夜里派另一个 AI 修文档和脚本，早上醒来直接收一堆优化 PR。</li>
+            <li><strong>持续优化</strong>：反过来优化研发环境，越用越顺手。</li>
+          </ul>
+        </article>
+
+        <article class="cov-card reveal">
+          <div class="cov-top"><span class="cov-tag">落地闭环</span><span class="cov-lines">第 17–21 行</span></div>
+          <h3>三阶段 + 执行口令 + 机器卡点</h3>
+          <ul>
+            <li><strong>接入期</strong>：把 AGENTS.md 砍到 21 行以内，建好模块清单和 ADR，让 AI 先查地图再动手。</li>
+            <li><strong>上线前</strong>：按单向门清单卡住高危变更，密钥隔离、跨盘备份、恢复演练缺一不可。</li>
+            <li><strong>事后循环</strong>：每次发布后收集 AI 的摩擦报告，持续修文档和脚本，越用越顺手。</li>
+            <li><strong>执行口令</strong>：先找路再读细节 / 先查旧代码再动手 / 能回滚吗？先问这一句 / 隔离权限，演练恢复 / 每天追问，哪里卡住了。</li>
+            <li><strong>机器卡点</strong>：行数由 CI 卡死，双向门靠测试放行，单向门靠人工审批，灾备靠真演练——不靠自觉。</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 落地三步 ================= -->
+  <section class="section" id="rollout">
+    <div class="container">
+      <header class="section-head reveal">
+        <p class="kicker">03 · 落地三步</p>
+        <h2>接入期 → 上线前 → 事后循环</h2>
+        <p class="section-lead">按这个顺序把规则变成团队日常：先把路标立起来，再把高危门锁死，最后让 AI 自己优化环境。</p>
+      </header>
+
+      <div class="rollout-grid">
+        <article class="phase-card reveal">
+          <div class="phase-top"><span class="phase-no" aria-hidden="true">①</span><span class="phase-when">接入期</span></div>
+          <h3>先把地基打好</h3>
+          <blockquote>把 AGENTS.md 砍到 21 行以内，建好模块清单和 ADR，让 AI 先查地图再动手。</blockquote>
+          <ul>
+            <li>AGENTS.md 压到 ≤21 行，补齐项目定位 / 本地验证 / 文档路标。</li>
+            <li>CI 加行数卡点：多写一行构建直接失败。</li>
+            <li>建 YAML 模块清单与 100+ 份 ADR；缺地图时先用提示词 01 生成。</li>
+          </ul>
+        </article>
+
+        <article class="phase-card reveal">
+          <div class="phase-top"><span class="phase-no" aria-hidden="true">②</span><span class="phase-when">上线前</span></div>
+          <h3>把高危门锁死</h3>
+          <blockquote>按单向门清单卡住高危变更，密钥隔离、跨盘备份、恢复演练缺一不可。</blockquote>
+          <ul>
+            <li>列出单向门清单：计费扣款、鉴权与密钥、删表删字段、不可逆数据清洗。</li>
+            <li>双向门交给 AI：测试全绿自动合 PR；单向门必须人工审批。</li>
+            <li>生产密钥 / Token 移出本地环境文件；备份跨盘、跨账号隔离；恢复流程真跑通。</li>
+          </ul>
+        </article>
+
+        <article class="phase-card reveal">
+          <div class="phase-top"><span class="phase-no" aria-hidden="true">③</span><span class="phase-when">事后循环</span></div>
+          <h3>越用越顺手</h3>
+          <blockquote>每次发布后收集 AI 的摩擦报告，持续修文档和脚本，越用越顺手。</blockquote>
+          <ul>
+            <li>每次干完活 / 发布后追问三问，逼 AI 交「摩擦吐槽报告」。</li>
+            <li>把吐槽变成改动：持续修文档和脚本，必要时夜间让另一个 AI 自动提优化 PR。</li>
+            <li>规则、地图、ADR 与 CI 卡点同步更新，让下一次开发更顺。</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="motto reveal">
+        <strong>执行口令</strong>
+        <span>先找路，再读细节</span><i>/</i>
+        <span>先查旧代码，再动手</span><i>/</i>
+        <span>能回滚吗？先问这一句</span><i>/</i>
+        <span>隔离权限，演练恢复</span><i>/</i>
+        <span>每天追问，哪里卡住了</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div>
+      <p class="footer-brand">AI 编程工程闭环规则 · 21 行版</p>
+      <p>规则整理自 Kent C. Dodds「1 人管 150 万行代码」分享图解（阿响｜12年后端）及原始笔记；专有名词与原文表述均予保留。本页为学习整理，非官方资料。整理日期：2026-12-29。</p>
+    </div>
+    <div class="footer-links">
+      <a href="ai-engineering-playbook.html">查看完整整理 →</a>
+      <a href="#top">回到顶部 ↑</a>
+    </div>
+  </div>
+</footer>
+
+<button id="toTop" type="button" aria-label="回到顶部">↑</button>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  root.classList.add('js');
+
+  var ruleTexts = Array.prototype.slice.call(document.querySelectorAll('.rule-text'));
+  function rulesText() {
+    return ruleTexts.map(function (el) { return el.textContent.trim(); }).join('\n');
+  }
+
+  var lineCount = document.getElementById('lineCount');
+  if (lineCount) lineCount.textContent = ruleTexts.length + ' / 21 行';
+
+  /* ---------- 复制 / 下载 ---------- */
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '0';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  var copyBtn = document.getElementById('copyRules');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function () {
+      var text = rulesText();
+      copyText(text).then(function (ok) {
+        var old = copyBtn.textContent;
+        copyBtn.textContent = ok ? '已复制 ✓' : '复制失败，请手动选择';
+        copyBtn.classList.toggle('done', ok);
+        window.setTimeout(function () {
+          copyBtn.textContent = old;
+          copyBtn.classList.remove('done');
+        }, 1800);
+      });
+    });
+  }
+
+  var downloadBtn = document.getElementById('downloadRules');
+  if (downloadBtn) {
+    downloadBtn.addEventListener('click', function () {
+      try {
+        var blob = new Blob([rulesText() + '\n'], { type: 'text/markdown;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'AGENTS.md';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        var old = downloadBtn.textContent;
+        downloadBtn.textContent = '已下载 ✓';
+        window.setTimeout(function () { downloadBtn.textContent = old; }, 1600);
+      } catch (err) {
+        downloadBtn.textContent = '下载失败';
+        window.setTimeout(function () { downloadBtn.textContent = '下载 AGENTS.md'; }, 1600);
+      }
+    });
+  }
+
+  /* ---------- 滚动进度 / 导航高亮 / 回到顶部 ---------- */
+  var progressBar = document.getElementById('progressBar');
+  var toTop = document.getElementById('toTop');
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll('#nav a'));
+  var sections = navLinks.map(function (a) { return document.querySelector(a.getAttribute('href')); }).filter(Boolean);
+  var ticking = false;
+
+  function update() {
+    ticking = false;
+    var scrollTop = window.scrollY || document.documentElement.scrollTop;
+    var docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    var pct = docHeight > 0 ? Math.min(100, Math.max(0, scrollTop / docHeight * 100)) : 0;
+    if (progressBar) progressBar.style.width = pct.toFixed(2) + '%';
+    if (toTop) toTop.classList.toggle('show', scrollTop > 600);
+    var probe = scrollTop + window.innerHeight * 0.35;
+    var current = null;
+    sections.forEach(function (sec) {
+      var abs = sec.getBoundingClientRect().top + scrollTop;
+      if (abs <= probe) current = sec;
+    });
+    navLinks.forEach(function (a) {
+      a.classList.toggle('active', !!current && a.getAttribute('href') === '#' + current.id);
+    });
+  }
+  function onScroll() {
+    if (!ticking) {
+      ticking = true;
+      window.requestAnimationFrame(update);
+    }
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  update();
+  if (toTop) {
+    toTop.addEventListener('click', function () {
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    });
+  }
+
+  /* ---------- 入场动画 ---------- */
+  var reveals = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if ('IntersectionObserver' in window && !reduceMotion) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    reveals.forEach(function (el) { io.observe(el); });
+  } else {
+    reveals.forEach(function (el) { el.classList.add('in'); });
+  }
+})();
+</script>
+</body>
+</html>

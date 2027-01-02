@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "description": "SuperPi 模块地图：只回答在哪、负责什么、公共入口是什么；详细设计见 docs/architecture/files.md 与 ADR。",
+  "modules": [
+    {
+      "id": "runtime-host",
+      "layer": "host",
+      "paths": ["index.js"],
+      "responsibility": "DSH 插件 host 半区：注册 /api/superpi/* 路由、会话池、子进程生命周期、自检与运行时解析报告。",
+      "entrypoints": ["createHandler", "apply"],
+      "docs": ["docs/architecture/files.md", "docs/parity.md"]
+    },
+    {
+      "id": "panel",
+      "layer": "panel",
+      "paths": ["client.js"],
+      "responsibility": "浏览器面板：React 零构建界面、SSE 事件渲染、会话与设置交互、中英文词条。",
+      "entrypoints": ["PiPanel", "api"],
+      "docs": ["docs/architecture/files.md", "docs/parity.md"]
+    },
+    {
+      "id": "rpc-bridge",
+      "layer": "host",
+      "paths": ["src/pi-rpc.mjs", "src/http-idle-guard.mjs"],
+      "responsibility": "pi JSONL RPC 帧解析、命令 id 配对、事件环形缓冲、扩展 UI 挂起表与超时让位；HTTP idle 超时下限。",
+      "entrypoints": ["PiProcess", "ensureHttpIdleTimeout"],
+      "docs": ["docs/architecture/files.md", "docs/session-interruption.md"]
+    },
+    {
+      "id": "runtime-resolver",
+      "layer": "host",
+      "paths": ["src/pi-runtime.mjs", "src/runtime-files.mjs", "src/runtime-extensions.mjs", "src/superpi-cli.mjs"],
+      "responsibility": "pi 与 node 解析链、运行时文件自动发现、扩展清单与同步、命令行入口。",
+      "entrypoints": ["resolvePiRuntime", "listRuntimeFiles", "EXTENSION_FILES", "main"],
+      "docs": ["docs/architecture/files.md", "docs/verification.md"]
+    },
+    {
+      "id": "contract",
+      "layer": "contract",
+      "paths": ["src/rpc-contract.mjs"],
+      "responsibility": "RPC 命令、事件、TUI 斜杠与扩展 UI method 的结构化契约与输入分类。",
+      "entrypoints": ["classifyInput", "validateContract"],
+      "docs": ["docs/architecture/files.md", "docs/parity.md"]
+    },
+    {
+      "id": "sessions",
+      "layer": "host",
+      "paths": ["src/session-store.mjs", "src/session-title.mjs"],
+      "responsibility": "pi 会话文件只读枚举、项目分组与路径显示；会话自动标题。",
+      "entrypoints": ["listSessions", "groupSessionsByProject", "generateSessionTitle"],
+      "docs": ["docs/architecture/files.md"]
+    },
+    {
+      "id": "settings-prefs",
+      "layer": "host",
+      "paths": ["src/ui-prefs.mjs", "src/agent-settings.mjs"],
+      "responsibility": "面板偏好落盘层与 Agent 设置共享读写层（只改目标键、坏 JSON 不覆盖）。",
+      "entrypoints": ["createUiPrefsStore", "createAgentSettingsStore"],
+      "docs": ["docs/architecture/files.md", "docs/acceptance-panel-ux.md"]
+    },
+    {
+      "id": "context-guard",
+      "layer": "extension",
+      "paths": [
+        "extensions/superpi-context-guard.mjs",
+        "extensions/superpi-context-guard.ts",
+        "extensions/superpi-model-capabilities.mjs",
+        "extensions/superpi-runaway-guard.mjs",
+        "extensions/superpi-runaway-guard.ts"
+      ],
+      "responsibility": "上下文窗口化、归档与可逆摘要块、模型能力策略、空转检测。",
+      "entrypoints": ["planContextWindow", "resolveGuardSettingsForModel", "detectRunaway"],
+      "docs": ["docs/architecture/files.md", "docs/context-overload.md", "docs/acceptance-context-p2.md"]
+    },
+    {
+      "id": "delivery",
+      "layer": "extension",
+      "paths": [
+        "extensions/superpi-delivery.ts",
+        "extensions/superpi-verification.mjs",
+        "extensions/superpi-review-budget.mjs",
+        "extensions/superpi-review.mjs",
+        "extensions/superpi-verifier.mjs",
+        "extensions/superpi-verifier.ts",
+        "extensions/superpi-ask-user.ts"
+      ],
+      "responsibility": "任务验收、命令证据、精确变异、独立审查、语义验证器与原生 ask_user 工具。",
+      "entrypoints": ["verify", "review_changes", "task_progress", "ask_user", "judge_delivery"],
+      "docs": ["docs/architecture/files.md", "docs/parity.md"]
+    },
+    {
+      "id": "integrity",
+      "layer": "extension",
+      "paths": [
+        "extensions/superpi-text-bytes.mjs",
+        "extensions/superpi-text-integrity.ts",
+        "extensions/superpi-turn-verdict.mjs",
+        "extensions/superpi-turn-recovery.ts"
+      ],
+      "responsibility": "坏字节唯一判据与写入闸、回合判据与断流恢复。",
+      "entrypoints": ["scanTextBytes", "detectTurnVerdict"],
+      "docs": ["docs/output-integrity.md", "docs/architecture/files.md"]
+    },
+    {
+      "id": "safety",
+      "layer": "extension",
+      "paths": ["extensions/superpi-safety.mjs", "extensions/superpi-safety.ts", "src/config-recovery.mjs"],
+      "responsibility": "单向门风险分类、密钥脱敏与安全审计日志；tool_call 单一执行点的人工确认与阻断；配置备份、校验、原子恢复与隔离演练。",
+      "entrypoints": ["classifyToolCall", "redactSecrets", "appendSafetyLogSync", "createConfigBackup", "restoreConfigBackup", "runRecoveryDrill"],
+      "docs": ["docs/rules/single-door.md", "docs/adr/0003-single-door-risk-model.md", "docs/adr/0004-secret-boundary-and-recovery-drill.md"]
+    },
+    {
+      "id": "friction",
+      "layer": "extension",
+      "paths": ["extensions/superpi-friction.mjs", "extensions/superpi-friction.ts"],
+      "responsibility": "任务收尾摩擦报告：卡点/上下文废话/环境改进的校验、脱敏、本地 JSONL 落盘与只读汇总。",
+      "entrypoints": ["validateFrictionInput", "appendFrictionSync", "summarizeFriction"],
+      "docs": ["docs/friction/README.md", "docs/adr/0005-friction-report-local-first.md"]
+    },
+    {
+      "id": "tui",
+      "layer": "extension",
+      "paths": [
+        "extensions/superpi-editor.ts",
+        "extensions/superpi-tui-output.ts",
+        "extensions/superpi-clipboard.mjs",
+        "extensions/superpi-brand.mjs",
+        "extensions/superpi-identity.ts"
+      ],
+      "responsibility": "命令行输入框增强、footer 接管、工具输出预览、剪贴板、品牌配置与身份提示。",
+      "entrypoints": ["SuperPiEditor", "SuperPiFooter", "applyIdentity"],
+      "docs": ["docs/architecture/files.md", "docs/acceptance-tui-ux.md", "docs/acceptance-brand-surface.md"]
+    },
+    {
+      "id": "models-modalities",
+      "layer": "extension",
+      "paths": [
+        "extensions/superpi-models.mjs",
+        "extensions/superpi-models.ts",
+        "extensions/superpi-modalities.mjs",
+        "extensions/superpi-modalities.ts",
+        "extensions/superpi-skills.ts"
+      ],
+      "responsibility": "models.json 全参数配置与校验、模态开关、Skills 分组。",
+      "entrypoints": ["createModelsConfigStore", "maskApiKey", "createModalitiesStore"],
+      "docs": ["docs/architecture/files.md", "docs/acceptance-models-ux.md"]
+    },
+    {
+      "id": "rules",
+      "layer": "extension",
+      "paths": [
+        "extensions/superpi-rules.mjs",
+        "extensions/superpi-rules.ts",
+        "extensions/superpi-session-rules.mjs",
+        "extensions/superpi-session-rules.ts"
+      ],
+      "responsibility": "用户自定义规则与会话级规则的落盘、归一化与系统提示注入。",
+      "entrypoints": ["createRulesStore", "renderRulesBlock"],
+      "docs": ["docs/rules.md", "docs/architecture/files.md"]
+    },
+    {
+      "id": "session-controls",
+      "layer": "extension",
+      "paths": ["extensions/superpi-session-controls.mjs", "extensions/superpi-session-controls.ts"],
+      "responsibility": "有效重试设置读取、模型范围反向切换与 /superpi-retry 命令。",
+      "entrypoints": ["sessionControlStatus"],
+      "docs": ["docs/architecture/files.md", "docs/parity.md"]
+    },
+    {
+      "id": "event-verdict",
+      "layer": "host",
+      "paths": ["src/event-verdict.mjs"],
+      "responsibility": "把回合判据挂到 pi 的 message_end 事件上，只追加 verdict 字段且永不抛。",
+      "entrypoints": ["decoratePiEvent"],
+      "docs": ["docs/architecture/files.md"]
+    },
+    {
+      "id": "developer-tools",
+      "layer": "tooling",
+      "paths": ["tools/*.mjs"],
+      "responsibility": "开发期工具：品牌配置、线上同步、扩展安装、离线打包、门禁自检。",
+      "entrypoints": ["github-sync", "install-pi-extension", "brand-pi-runtime"],
+      "docs": ["docs/verification.md", "docs/github-sync.md"]
+    },
+    {
+      "id": "gates",
+      "layer": "test",
+      "paths": ["test/*.mjs", "test/fixtures/*"],
+      "responsibility": "离线门禁与测试夹具：纯函数、真实 Pi SDK、协议替身、工程基准与规模对账。",
+      "entrypoints": ["gate-inventory.mjs", "preflight.mjs"],
+      "docs": ["docs/verification.md", "test/gate-inventory.json"]
+    }
+  ]
+}
